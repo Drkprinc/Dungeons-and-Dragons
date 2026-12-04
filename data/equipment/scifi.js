@@ -1,0 +1,10 @@
+export const SCIFI_EQUIPMENT = [
+  { id: 'aegis-plate', name: 'Composite Combat Frame', world: 'scifi', slot: 'armor', gearType: 'heavy-rig', rarity: 'common', weaponBonus: 0, passiveEffect: 'Reinforced kinetic plating for frontline breaches.', bonusSkill: null, usableBy: null },
+  { id: 'pulse-carbine', name: 'Precision Pulse Rifle', world: 'scifi', slot: 'weapon', gearType: 'rifle', rarity: 'common', weaponBonus: 0, passiveEffect: 'Stabilized optics for long-range target acquisition.', bonusSkill: null, usableBy: null },
+  { id: 'stealth-shroud', name: 'Refractive Mesh Rig', world: 'scifi', slot: 'armor', gearType: 'stealth-rig', rarity: 'common', weaponBonus: 0, passiveEffect: 'Dampens thermal and optical signatures.', bonusSkill: null, usableBy: null },
+  { id: 'servo-kit', name: 'Field Servo Toolkit', world: 'scifi', slot: 'relic', gearType: 'tech-rig', rarity: 'common', weaponBonus: 0, passiveEffect: 'Modular diagnostics rig for micro-drones.', bonusSkill: null, usableBy: null },
+  { id: 'trauma-injector', name: 'Bio-Foam Injector', world: 'scifi', slot: 'relic', gearType: 'med-rig', rarity: 'common', weaponBonus: 0, passiveEffect: 'Pressurized applicator for rapid field triage.', bonusSkill: null, usableBy: null },
+  { id: 'thruster-harness', name: 'Micro-Thruster Harness', world: 'scifi', slot: 'armor', gearType: 'exo-rig', rarity: 'common', weaponBonus: 0, passiveEffect: 'Vectored boost jets for agile repositioning.', bonusSkill: null, usableBy: null },
+  { id: 'phase-cloak-module', name: 'Null-Signature Shroud', world: 'scifi', slot: 'relic', gearType: 'stealth-rig', rarity: 'rare', weaponBonus: 0, passiveEffect: 'Scrambles close-range scanners for brief bursts.', bonusSkill: null, usableBy: ['infiltrator', 'pilot'] },
+  { id: 'arc-rail-lancer', name: 'Arc-Rail Carbine', world: 'scifi', slot: 'weapon', gearType: 'rifle', rarity: 'rare', weaponBonus: 2, passiveEffect: 'Overcharged magnetic rails pierce armored hulls.', bonusSkill: null, usableBy: ['sharpshooter', 'sentinel'] }
+];

@@ -76,24 +76,35 @@
       </section>
 
       <section id="draftView" class="stage-panel hidden">
-        <div class="section-kicker">CHOOSE WHO YOU BECOME</div>
-        <div class="draft-title-row"><div><h2>Choose your champion</h2><p class="muted-copy">Every player chooses one hero. The shared pool contains two extra characters beyond your party size.</p></div><div class="draft-progress" id="draftProgress">0 / 2 CHOSEN</div></div>
+        <div class="section-kicker">CHOOSE YOUR PATH</div>
+        <div class="draft-title-row"><div><h2>Choose your class</h2><p class="muted-copy">Select a class for this world. Your player name will be used throughout the adventure.</p></div><div class="draft-progress" id="draftProgress">0 / 2 CHOSEN</div></div>
         <div id="characterPool" class="character-grid"></div>
-        <div class="custom-character-panel subpanel">
-          <div class="custom-copy"><span class="section-kicker">FORGE YOUR OWN</span><h3>Or create a character</h3><p>Choose a class from this world's rules. Your starting stats are balanced automatically.</p></div>
-          <div class="custom-fields">
-            <label>CHARACTER NAME<input id="customName" type="text" maxlength="24" placeholder="Name your hero"></label>
-            <label>CLASS<select id="customClass"></select></label>
-            <button id="createCustomButton" class="btn btn-outline">CREATE CHARACTER</button>
-          </div>
-        </div>
-        <div id="draftWaiting" class="draft-waiting hidden">Your character is chosen. Waiting for the rest of the party...</div>
+        <div id="draftWaiting" class="draft-waiting hidden">Your class is chosen. Waiting for the rest of the party...</div>
       </section>
 
       <section id="adventureView" class="adventure-layout hidden">
         <aside class="character-sheet subpanel">
-          <div class="sheet-topline"><span>YOUR CHARACTER</span><span class="sheet-star">✦</span></div>
-          <div class="portrait-block"><div id="myCharacterIcon" class="character-portrait">⚔️</div><div><h2 id="myCharacterName">Your Hero</h2><p id="myCharacterClass" class="class-label">CLASS</p></div></div>
+          <div class="sheet-topline">
+            <span>YOUR CHARACTER</span>
+            <button id="statsToggleButton" class="stats-trigger" type="button" aria-expanded="false" title="Inspect character stats">STATS ✦</button>
+          </div>
+          <div id="characterPortraitTrigger" class="portrait-block clickable" role="button" tabindex="0" title="Click to inspect full stats">
+            <div id="myCharacterIcon" class="character-portrait">⚔️</div>
+            <div><h2 id="myCharacterName">Your Hero</h2><p id="myCharacterClass" class="class-label">CLASS</p></div>
+          </div>
+          <div id="statsPopover" class="stats-popover hidden" role="region" aria-label="Character stats">
+            <div class="stats-popover-head"><span>CHARACTER STATS</span><button id="closeStatsButton" class="stats-close" type="button" aria-label="Close stats">✕</button></div>
+            <div class="stat-grid">
+              <div><span>MAX HP</span><strong id="statMaxHp">95</strong></div>
+              <div><span>MAX MP</span><strong id="statMaxMp">5</strong></div>
+              <div><span>ATK</span><strong id="statAtk">5–11</strong></div>
+              <div><span>CHECK BONUS</span><strong id="statBonus">+2</strong></div>
+              <div><span>SPEECH</span><strong id="statSpeech">+1</strong></div>
+              <div><span>KARMA</span><strong id="statKarma">0 · Neutral</strong></div>
+            </div>
+            <div class="stat-resonance-row"><span id="statResonanceLabel">ELEMENTAL RESONANCE</span><strong id="statResonance">—</strong></div>
+          </div>
+          
           <p id="myCharacterDescription" class="character-description"></p>
           <div class="sheet-divider"></div>
           <div class="stat-heading"><span>VITALITY</span><strong id="hpText">95 / 95</strong></div>
@@ -102,17 +113,60 @@
           <div class="stat-heading"><span>TECHNIQUES LEFT</span><strong id="movesText">2 / 2</strong></div>
           <div id="movesList" class="ability-list"></div>
           <div class="sheet-divider"></div>
-          <div class="ultimate-block"><div><span class="stat-caption">SIGNATURE MOVE</span><h3 id="ultimateName">Ultimate</h3><p id="ultimateState">READY</p></div><div id="ultimateGlyph" class="ultimate-glyph">✧</div></div>
+          <div id="ultimateBlock" class="ultimate-block"><div><span class="stat-caption">SIGNATURE MOVE</span><h3 id="ultimateName">Ultimate</h3><p id="ultimateState">READY</p></div><div id="ultimateGlyph" class="ultimate-glyph">✧</div></div>
+          <div class="sheet-divider"></div>
+          <div class="stat-heading">
+            <span>WEAPON &amp; BAG</span>
+            <button id="openBagButton" class="bag-pill" type="button">BAG (<span id="bagCount">0</span>)</button>
+          </div>
+          <div class="weapon-select-wrap">
+            <select id="weaponSelect" class="weapon-select" aria-label="Equipped weapon"></select>
+          </div>
           <div class="sheet-bottom-note">LEVEL <b id="levelText">1</b> <span>·</span> <span id="characterCondition">READY FOR THE UNKNOWN</span></div>
         </aside>
 
         <section class="story-column">
           <div class="story-header"><div><span class="section-kicker">THE DUNGEON MASTER</span><h2 id="storyHeading">The First Encounter</h2></div><div class="round-badge"><span>ROUND</span><strong id="roundNumber">1</strong></div></div>
           <div id="partyStatusBar" class="party-status-bar"></div>
+          <div id="battleBanner" class="battle-banner hidden">
+            <div><strong id="battleBannerTitle">⚔ ENCOUNTER</strong><p id="battleBannerText"></p></div>
+            <button id="enterBattleButton" class="btn btn-primary btn-small">ENTER BATTLE MODE ⚔</button>
+          </div>
+          <div id="restBanner" class="battle-banner rest-banner hidden">
+            <div><strong id="restBannerTitle">⛺ SHELTER DISCOVERED</strong><p id="restBannerText"></p></div>
+            <div class="rest-actions">
+              <button id="voteRestButton" class="btn btn-primary btn-small" type="button">REST (FULL HP)</button>
+              <button id="voteContinueButton" class="btn btn-outline btn-small" type="button">PRESS ON</button>
+            </div>
+          </div>
+          <div id="purchaseBanner" class="battle-banner purchase-banner hidden">
+            <div><strong id="purchaseBannerTitle">🪙 SHOP PURCHASE VOTE</strong><p id="purchaseBannerText"></p></div>
+            <div class="rest-actions">
+              <button id="approvePurchaseButton" class="btn btn-primary btn-small" type="button">APPROVE</button>
+              <button id="declinePurchaseButton" class="btn btn-outline btn-small" type="button">DECLINE</button>
+            </div>
+          </div>
+          <div id="finaleBanner" class="battle-banner finale-banner hidden">
+            <div><strong>✦ CHAPTER I COMPLETE</strong><p>To Be Continued... View the ending card or return to the title screen.</p></div>
+            <button id="openFinaleBannerButton" class="btn btn-primary btn-small" type="button">VIEW ENDING ✦</button>
+          </div>
+
           <div id="storyFeed" class="story-feed" aria-live="polite"></div>
+          <div id="cutscenePanel" class="action-area subpanel cutscene-panel hidden">
+            <div class="action-topline"><span>✦ SPEAK WITH ASHBORN</span><span class="submission-hint">Choose a question for the party</span></div>
+            <div id="cutsceneOptions" class="cutscene-options"></div>
+          </div>
           <div class="action-area subpanel">
             <div class="action-topline"><span>YOUR PRIVATE ACTION</span><span id="submissionHint" class="submission-hint">Only you can see what you write.</span></div>
+            <div id="battleMoveBar" class="battle-move-bar hidden">
+              <span id="selectedMoveLabel">ACTION: BASIC ATTACK (+1 Skill · +1 Mana)</span>
+              <div class="battle-move-actions">
+                <button id="restActionButton" class="btn btn-small btn-outline" type="button">REST (+ALL SKILLS · +2 MANA)</button>
+                <button id="clearMoveButton" class="btn btn-small btn-ghost hidden" type="button">BASIC</button>
+              </div>
+            </div>
             <textarea id="actionInput" maxlength="500" placeholder="Describe what your character attempts... Your action is hidden from the other players until the Dungeon Master resolves the round."></textarea>
+            <div id="guardWarning" class="guard-warning hidden">Describe what you attempt — the Dungeon Master and dice decide the outcome.</div>
             <div class="action-bottom"><span id="actionCounter">0 / 500</span><button id="submitActionButton" class="btn btn-primary">SUBMIT ACTION <span>✦</span></button></div>
             <div id="waitingMessage" class="waiting-message hidden">Your action is sealed. The Dungeon Master will respond when every player has submitted.</div>
           </div>
@@ -122,9 +176,146 @@
         <aside class="party-rail subpanel">
           <div class="panel-heading"><h3>THE FELLOWSHIP</h3><span class="ornament">✦</span></div>
           <div id="adventurePlayers" class="adventure-player-list"></div>
+          <div id="enemiesSection" class="enemies-section hidden">
+          <div class="rule-line"></div>
+          <div class="panel-heading"><h3>ENEMIES</h3><span class="ornament">⚔</span></div>
+          <div id="enemyList" class="enemy-list"></div>
+        </div>
+          <div class="rule-line"></div>
+          <div class="treasury-row">
+            <div><span class="stat-caption">PARTY GOLD</span><strong id="partyGoldText">0 GP</strong></div>
+            <button id="openShopButton" class="btn btn-outline btn-small hidden" type="button">SHOP 🪙</button>
+          </div>
           <div class="rule-line"></div>
           <div class="difficulty-card"><span>WORLD</span><strong id="activeSetting">Classic Fantasy</strong><span>CHALLENGE</span><strong id="activeDifficulty">Adventurer</strong></div>
           <div class="party-note">The Dungeon Master can change each character's HP, resources, and learned techniques as the story unfolds.</div>
+          <div class="rule-line"></div>
+          <div id="dicePanel" class="dice-panel">
+            <span class="stat-caption">FATE DIE (D20)</span>
+            <button id="d20Button" class="d20-button" type="button" disabled aria-label="Roll Fate Die (d20)">
+              <span class="d20-aura" aria-hidden="true"></span>
+              <span class="d20-svg-wrap" aria-hidden="true">
+                <svg class="d20-svg" viewBox="0 0 200 200">
+                  <defs>
+                    <linearGradient id="rgBright" x1="12%" y1="8%" x2="88%" y2="92%">
+                      <stop offset="0%" stop-color="#fff4eb"/>
+                      <stop offset="28%" stop-color="#f3c1a2"/>
+                      <stop offset="68%" stop-color="#d27e58"/>
+                      <stop offset="100%" stop-color="#874025"/>
+                    </linearGradient>
+                    <linearGradient id="rgMid" x1="20%" y1="0%" x2="80%" y2="100%">
+                      <stop offset="0%" stop-color="#f0bda0"/>
+                      <stop offset="50%" stop-color="#c36f4a"/>
+                      <stop offset="100%" stop-color="#692d19"/>
+                    </linearGradient>
+                    <linearGradient id="rgDark" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#a85939"/>
+                      <stop offset="55%" stop-color="#6d321c"/>
+                      <stop offset="100%" stop-color="#35150c"/>
+                    </linearGradient>
+                    <linearGradient id="rgRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fff8f2"/>
+                      <stop offset="45%" stop-color="#ecb28f"/>
+                      <stop offset="100%" stop-color="#9e4d2f"/>
+                    </linearGradient>
+                    <radialGradient id="purpleEnamel" cx="38%" cy="32%" r="68%">
+                      <stop offset="0%" stop-color="#7540e3"/>
+                      <stop offset="42%" stop-color="#41198c"/>
+                      <stop offset="78%" stop-color="#220a4f"/>
+                      <stop offset="100%" stop-color="#110429"/>
+                    </radialGradient>
+                    <g id="purpleMedallion">
+                      <circle r="22.8" fill="#1b092f"/>
+                      <circle r="21.6" fill="url(#purpleEnamel)" stroke="url(#rgRim)" stroke-width="2.4"/>
+                      <path d="M-13,-6 C-6,-15 8,-14 14,-4 C8,-8 -3,-7 -9,2 Z" fill="#9c6eff" opacity="0.22"/>
+                      <path d="M-12,9 C-4,16 10,14 15,3 C8,10 -4,10 -12,9 Z" fill="#c4a7ff" opacity="0.16"/>
+                      <circle r="19.2" fill="none" stroke="#8c58f5" stroke-width="0.7" opacity="0.35"/>
+                    </g>
+                    <g id="filigreeLeaf">
+                      <path d="M0,0 C-5,-9 -12,-14 -10,-20 C-4,-17 1,-10 0,0 Z" fill="url(#rgBright)" stroke="#5b2513" stroke-width="0.7"/>
+                      <path d="M0,0 C5,-9 12,-14 10,-20 C4,-17 -1,-10 0,0 Z" fill="url(#rgBright)" stroke="#5b2513" stroke-width="0.7"/>
+                      <path d="M0,1 C-3,-7 -2,-15 0,-22 C2,-15 3,-7 0,1 Z" fill="#fff3ea" stroke="#8a4226" stroke-width="0.6"/>
+                    </g>
+                  </defs>
+
+                  <g stroke="#522112" stroke-width="1.3" stroke-linejoin="round">
+                    <polygon points="107.1,186.8 55.3,132.9 31.7,145.4" fill="url(#rgDark)"/>
+                    <polygon points="25.5,61.3 55.3,132.9 31.7,145.4" fill="url(#rgDark)"/>
+                    <polygon points="181.0,138.0 107.1,186.8 147.6,128.3" fill="url(#rgDark)"/>
+                    <polygon points="25.5,61.3 97.2,50.7 99.5,12.4" fill="url(#rgMid)"/>
+                    <polygon points="181.0,138.0 174.9,53.9 147.6,128.3" fill="url(#rgDark)"/>
+                    <polygon points="97.2,50.7 99.5,12.4 174.9,53.9" fill="url(#rgBright)"/>
+                    <polygon points="107.1,186.8 55.3,132.9 147.6,128.3" fill="url(#rgMid)"/>
+                    <polygon points="25.5,61.3 97.2,50.7 55.3,132.9" fill="url(#rgMid)"/>
+                    <polygon points="97.2,50.7 174.9,53.9 147.6,128.3" fill="url(#rgBright)"/>
+                    <polygon points="97.2,50.7 55.3,132.9 147.6,128.3" fill="url(#rgBright)"/>
+                  </g>
+
+                  <g transform="matrix(0.815,0.447,0.176,0.414,64.7,155.1)"><use href="#purpleMedallion"/></g>
+                  <g transform="matrix(0.255,-0.135,0.224,0.972,37.5,113.2)"><use href="#purpleMedallion"/></g>
+                  <g transform="matrix(0.799,-0.528,-0.044,0.425,145.2,151)"><use href="#purpleMedallion"/></g>
+
+                  <g transform="matrix(0.774,-0.114,-0.476,0.544,74.1,41.5)">
+                    <use href="#purpleMedallion"/>
+                    <text x="0" y="6" text-anchor="middle" fill="#f7e2d1" font-family="Cinzel, serif" font-weight="700" font-size="18">8</text>
+                  </g>
+                  <g transform="matrix(0.361,0.104,-0.132,0.989,167.8,106.7)">
+                    <use href="#purpleMedallion"/>
+                    <text x="0" y="7" text-anchor="middle" fill="#f7e2d1" font-family="Cinzel, serif" font-weight="700" font-size="20">19</text>
+                  </g>
+                  <g transform="matrix(0.84,0.034,0.456,0.497,123.8,39)">
+                    <use href="#purpleMedallion"/>
+                    <text x="0" y="6" text-anchor="middle" fill="#f7e2d1" font-family="Cinzel, serif" font-weight="700" font-size="18">9</text>
+                  </g>
+                  <g transform="matrix(0.56,0.582,-0.829,0.394,103.3,149.4)">
+                    <use href="#purpleMedallion"/>
+                    <text x="0" y="7" text-anchor="middle" fill="#f7e2d1" font-family="Cinzel, serif" font-weight="700" font-size="20">4</text>
+                  </g>
+                  <g transform="matrix(0.321,0.774,-0.708,0.579,59.3,81.7)">
+                    <use href="#purpleMedallion"/>
+                    <text x="0" y="7" text-anchor="middle" fill="#f7e2d1" font-family="Cinzel, serif" font-weight="700" font-size="19">10</text>
+                  </g>
+                  <g transform="matrix(0.295,-0.805,0.799,0.503,139.9,77.6)">
+                    <use href="#purpleMedallion"/>
+                    <text x="0" y="7" text-anchor="middle" fill="#f7e2d1" font-family="Cinzel, serif" font-weight="700" font-size="21">3</text>
+                  </g>
+
+                  <g fill="none" stroke="url(#rgRim)" stroke-width="2.4" stroke-linejoin="round" opacity="0.9">
+                    <polygon points="99.5,12.4 174.9,53.9 181.0,138.0 107.1,186.8 31.7,145.4 25.5,61.3"/>
+                    <line x1="97.2" y1="50.7" x2="55.3" y2="132.9"/>
+                    <line x1="55.3" y1="132.9" x2="147.6" y2="128.3"/>
+                    <line x1="147.6" y1="128.3" x2="97.2" y2="50.7"/>
+                    <line x1="97.2" y1="50.7" x2="99.5" y2="12.4"/>
+                    <line x1="97.2" y1="50.7" x2="25.5" y2="61.3"/>
+                    <line x1="97.2" y1="50.7" x2="174.9" y2="53.9"/>
+                    <line x1="55.3" y1="132.9" x2="25.5" y2="61.3"/>
+                    <line x1="55.3" y1="132.9" x2="31.7" y2="145.4"/>
+                    <line x1="55.3" y1="132.9" x2="107.1" y2="186.8"/>
+                    <line x1="147.6" y1="128.3" x2="107.1" y2="186.8"/>
+                    <line x1="147.6" y1="128.3" x2="181.0" y2="138.0"/>
+                    <line x1="147.6" y1="128.3" x2="174.9" y2="53.9"/>
+                  </g>
+
+                  <use href="#filigreeLeaf" transform="translate(97.2,52) scale(0.95) rotate(176)"/>
+                  <use href="#filigreeLeaf" transform="translate(57,131) scale(0.9) rotate(56)"/>
+                  <use href="#filigreeLeaf" transform="translate(145,127) scale(0.9) rotate(-64)"/>
+                  <use href="#filigreeLeaf" transform="translate(99.5,24) scale(0.65) rotate(180)"/>
+                  <use href="#filigreeLeaf" transform="translate(36,64) scale(0.65) rotate(118)"/>
+                  <use href="#filigreeLeaf" transform="translate(164,58) scale(0.65) rotate(-118)"/>
+
+                  <g transform="matrix(1.06,-0.05,0.05,1.06,100,104)">
+                    <circle r="25.5" fill="#2c0f1b"/>
+                    <circle r="24.2" fill="url(#purpleEnamel)" stroke="url(#rgRim)" stroke-width="3"/>
+                    <path d="M-15,-7 C-7,-17 9,-16 16,-4 C9,-9 -3,-8 -10,3 Z" fill="#a78bfa" opacity="0.26"/>
+                    <path d="M-14,10 C-4,18 11,16 17,4 C9,12 -4,12 -14,10 Z" fill="#ddd6fe" opacity="0.18"/>
+                    <circle r="21.5" fill="none" stroke="#9d6bff" stroke-width="0.9" opacity="0.45"/>
+                  </g>
+                </svg>
+              </span>
+              <span id="d20Value" class="d20-face-num">20</span>
+            </button>
+            <p id="diceStatus" class="dice-status">Submit your action first to unlock the d20.</p>
+          </div>
         </aside>
       </section>
     </main>
@@ -163,6 +354,42 @@
     </div>
   </div>
 
+  <div id="shopModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shopModalTitle">
+    <div class="modal-card entry-card">
+      <button id="closeShopButton" class="modal-close" aria-label="Close">✕</button>
+      <div class="section-kicker">SHARED PARTY TREASURY</div>
+      <h2 id="shopModalTitle">Riverbend Outfitter</h2>
+      <p class="muted-copy">Party Gold: <strong id="shopGoldLabel">0 GP</strong> · Purchases require unanimous party approval.</p>
+      <div id="shopCooldownBanner" class="shop-cooldown-banner hidden"></div>
+      <div id="shopItemsList" class="shop-items-list"></div>
+    </div>
+  </div>
+
+  <div id="bagModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bagModalTitle">
+    <div class="modal-card entry-card">
+      <button id="closeBagButton" class="modal-close" aria-label="Close">✕</button>
+      <div class="section-kicker">CHARACTER INVENTORY</div>
+      <h2 id="bagModalTitle">Adventurer's Bag</h2>
+      <p id="bagTownHint" class="muted-copy">Consumables, accessories, relics, and quest items.</p>
+      <div id="bagItemsList" class="shop-items-list"></div>
+    </div>
+  </div>
+
+  <div id="finaleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="finaleTitle">
+    <div class="modal-card finale-card">
+      <div class="queue-rune">✦</div>
+      <div id="finaleChapterLabel" class="section-kicker centered-kicker">CHAPTER I COMPLETE</div>
+      <h2 id="finaleTitle">The Shadow of Riverbend</h2>
+      <div class="finale-subtitle">To Be Continued...</div>
+      <p id="finaleEpilogue" class="muted-copy finale-epilogue"></p>
+      <div id="finaleHeroes" class="finale-heroes"></div>
+      <div id="finaleStats" class="finale-stats"></div>
+      <div class="finale-actions">
+        <button id="finaleReturnButton" class="btn btn-primary btn-full" type="button">RETURN TO TITLE <span>→</span></button>
+        <button id="finaleCloseButton" class="btn btn-ghost btn-full" type="button">READ CHRONICLE</button>
+      </div>
+    </div>
+  </div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/app.js" defer></script>
 </body>

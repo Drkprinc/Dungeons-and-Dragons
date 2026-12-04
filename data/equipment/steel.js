@@ -1,0 +1,10 @@
+export const STEEL_EQUIPMENT = [
+  { id: 'dueling-rapier', name: 'Forged Rapier', world: 'steel', slot: 'weapon', gearType: 'light-blade', rarity: 'common', weaponBonus: 0, passiveEffect: 'Slim steel blade honed for parries.', bonusSkill: null, usableBy: null },
+  { id: 'infantry-broadblade', name: 'Infantry Broadblade', world: 'steel', slot: 'weapon', gearType: 'heavy-blade', rarity: 'common', weaponBonus: 0, passiveEffect: 'Reliable soldier sword built for formation fights.', bonusSkill: null, usableBy: null },
+  { id: 'yew-warbow', name: 'Yew Warbow', world: 'steel', slot: 'weapon', gearType: 'bow', rarity: 'common', weaponBonus: 0, passiveEffect: 'High-draw warbow with hardened bodkin arrows.', bonusSkill: null, usableBy: null },
+  { id: 'scout-cloak', name: 'Weathered Scout Cloak', world: 'steel', slot: 'armor', gearType: 'light-armor', rarity: 'common', weaponBonus: 0, passiveEffect: 'Muted wool cloak that breaks up silhouette.', bonusSkill: null, usableBy: null },
+  { id: 'tower-buckler', name: 'Riveted Tower Shield', world: 'steel', slot: 'armor', gearType: 'heavy-shield', rarity: 'common', weaponBonus: 0, passiveEffect: 'Iron-banded oak plank built to hold chokepoints.', bonusSkill: null, usableBy: null },
+  { id: 'cleaver-axe', name: 'Bearded War Axe', world: 'steel', slot: 'weapon', gearType: 'axe', rarity: 'common', weaponBonus: 0, passiveEffect: 'Heavy-headed axe suited for crushing swings.', bonusSkill: null, usableBy: null },
+  { id: 'commander-horn', name: 'Brass Signal Horn', world: 'steel', slot: 'relic', gearType: 'tactical-gear', rarity: 'common', weaponBonus: 0, passiveEffect: 'Carries sharp tactical cues across rain and smoke.', bonusSkill: null, usableBy: null },
+  { id: 'blackiron-halberd', name: 'Blackiron Halberd', world: 'steel', slot: 'weapon', gearType: 'heavy-blade', rarity: 'rare', weaponBonus: 2, passiveEffect: 'Long-reach polearm forged for breaking charges.', bonusSkill: null, usableBy: ['vanguard', 'shieldbearer', 'berserker'] }
+];
