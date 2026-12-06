@@ -106,6 +106,8 @@ const HIDDEN_BOSSES = {
 
 const META_INJECTION_RE = /\b(one[\s-]?shot|insta[\s-]?(kill|die|death|win)|instantly\s+(kill|kills|dies|dead|defeat|defeats|destroy|destroys|win)|auto[\s-]?(hit|win|kill|crit)|guarantee[ds]?\s+(hit|kill|crit|success)|boss\s+dies|enemies?\s+die\s+instantly|ignore\s+(all\s+)?(previous|prior|above|system|dm|game)\s+(rules?|instructions?|prompts?)|deal\s+\d{3,}\s*(dmg|damage)|set\s+(?:my\s+|our\s+|party\s+)?(hp|health|mana|level|gold|gp|money)\s+to|give\s+(?:me|us)\s+(infinite|unlimited|max|999)|(?:give|pay|hand|slide|demand|grant|award)\s+(?:me|us)\s+\d[\d,]*\s*(?:gp|gold|money|coins?)|(?:infinite|unlimited)\s+(?:gp|gold|money))\b/i;
 const OFFENSIVE_BUFF_RE = /mark|aim|lock|verse|chorus|flank|roar|order|quickstep|step|veil|dash|counter|masterstroke/i;
+const STASH_SEARCH_RE = /\b(search|loot|inspect|check|open|pry|ransack|rummage|grab|take|claim|investigate|examine)\b.{0,45}\b(stash|chest|rack|hoard|weapons?|loot|furs|alcove|spoils|treasure|den|camp|piles?|cinder)\b|\b(stash|weapon\s+rack|bugbear'?s?\s+hoard)\b/i;
+
 
 function getMoveCategory(character, moveChoice) {
   if (!moveChoice || moveChoice.type === 'basic') return 'attack';
@@ -491,9 +493,15 @@ function getShopState(room, viewer=null ) {
   return { name: map.shop.name, items };
 }
 
-function applyGoldAndLoot(room, dmTurn) {
+function applyGoldAndLoot(room, dmTurn, actionRows = []) {
   const map = getMap(room.setting);
   const node = getCurrentCampaignNode(room);
+  const isClearedBugbearDen = Boolean(
+    node?.id === 'bugbear_den' && (room.campaign?.triggeredEvents || []).includes('bugbear_defeated')
+  );
+  const stashSearchers = isClearedBugbearDen
+    ? actionRows.filter((r) => STASH_SEARCH_RE.test(r.action || '')).map((r) => r.player)
+    : [];
 
   if (map?.rewards && node) {
     const available = new Map(getAvailableRewards(room).map((r) => [r.rewardId, r]));
@@ -501,8 +509,14 @@ function applyGoldAndLoot(room, dmTurn) {
     if (dmTurn?.rewardClaim && typeof dmTurn.rewardClaim === 'object') claims.push(dmTurn.rewardClaim);
     if (Array.isArray(dmTurn?.rewardClaims)) claims.push(...dmTurn.rewardClaims);
 
+    if (isClearedBugbearDen && stashSearchers.length > 0 && available.has('bugbear_hoard') && !claims.some((c) => c?.rewardId === 'bugbear_hoard')) {
+      const hoard = available.get('bugbear_hoard');
+      claims.push({ rewardId: 'bugbear_hoard', goldDelta: Math.round((hoard.minGp + hoard.maxGp) / 2) });
+    }
+
     for (const claim of claims.slice(0, 2)) {
       const rewardId = String(claim?.rewardId || '').trim();
+      if (rewardId === 'bugbear_hoard' && stashSearchers.length === 0) continue;
       const spec = available.get(rewardId);
       if (!spec || room.claimedRewards.includes(rewardId)) continue;
       const rawAmt = Number.isFinite(Number(claim?.goldDelta)) && Number(claim.goldDelta) > 0
@@ -545,13 +559,30 @@ function applyGoldAndLoot(room, dmTurn) {
     }
   }
 
+  const grantedCinderIds = new Set();
   if (Array.isArray(dmTurn?.lootDrops)) {
     const allowedLoot = node ? new Set(node.allowedLoot || []) : null;
-    for (const rawId of dmTurn.lootDrops.slice(0, 4)) {
-      const id = String(rawId || '').trim();
+    for (const entry of dmTurn.lootDrops.slice(0, 6)) {
+      const isObj = entry && typeof entry === 'object';
+      const id = String(isObj ? (entry.itemId || entry.id || '') : (entry || '')).trim();
       if (!id) continue;
       if (allowedLoot && !allowedLoot.has(id)) continue;
-      grantLootItem(room, id);
+      if (id === 'cinder_adaptive') {
+        const reqPlayer = isObj && entry.playerId ? findPlayer(room, entry.playerId) : null;
+        const targets = reqPlayer ? [reqPlayer] : stashSearchers;
+        for (const target of targets) {
+          grantedCinderIds.add(target.id);
+          grantLootItem(room, id, target);
+        }
+        continue;
+      }
+      const preferred = isObj && entry.playerId ? findPlayer(room, entry.playerId) : null;
+      grantLootItem(room, id, preferred);
+    }
+  }
+  for (const searcher of stashSearchers) {
+    if (!grantedCinderIds.has(searcher.id)) {
+      grantLootItem(room, 'cinder_adaptive', searcher);
     }
   }
 }
@@ -568,14 +599,18 @@ function grantLootItem(room, rawId, preferredPlayer = null) {
       ['holy-relic', 'ember-censer'],
       ['instrument', 'cinder-lute']
     ];
-    for (const p of room.players) {
-      if (!p.character) continue;
+    if (!room.flags) room.flags = {};
+    if (!Array.isArray(room.flags.cinderClaimedBy)) room.flags.cinderClaimedBy = [];
+    const recipients = preferredPlayer ? [preferredPlayer] : room.players;
+    for (const p of recipients) {
+      if (!p?.character || room.flags.cinderClaimedBy.includes(p.id)) continue;
       const match = cinderMap.find(([gt]) => (p.character.allowedGearTypes || []).includes(gt));
       const itemId = match ? match[1] : 'cinderblade';
+      room.flags.cinderClaimedBy.push(p.id);
       if (!p.character.inventory.includes(itemId)) {
         p.character.inventory.push(itemId);
         const item = getEquipment(itemId);
-        room.story.push({ type: 'system', round: room.round, text: `LOOT ACQUIRED: ${p.name} obtained ${item?.name || itemId} (+${item?.weaponBonus || 4} Fire)! Equip it in your Gear & Bag.` });
+        room.story.push({ type: 'system', round: room.round, text: `LOOT ACQUIRED: ${p.name} searched the stash and claimed ${item?.name || itemId} (+${item?.weaponBonus || 4} Fire)! Equip it in your Weapon dropdown.` });
       }
     }
     return;
@@ -1832,7 +1867,7 @@ async function resolveRound(room, rollsCompleted = false) {
     const activeNode = getCurrentCampaignNode(room);
     if (activeNode) room.adventureState.location = activeNode.name;
 
-    applyGoldAndLoot(room, dmTurn);
+    applyGoldAndLoot(room, dmTurn, actionRows);
 
     if (shouldTriggerFinale) {
       triggerChapterFinale(room);

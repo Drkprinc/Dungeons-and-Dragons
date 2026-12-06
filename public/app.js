@@ -27,6 +27,7 @@ let shopCooldownUntil = 0;
 let shopCooldownTimer = null;
 let finaleShownForRoom = '';
 let selectedTargetEnemyId = '';
+let lastAutoPrompt = '';
 const BASE_TITLE = document.title;
 localStorage.setItem('emberfall-player-id', playerId);
 
@@ -203,6 +204,55 @@ function canPickBattleMove() {
   );
 }
 
+function buildBattleAutoPrompt() {
+  if (!session || session.mode !== 'battle') return '';
+  const ch = currentPlayer()?.character;
+  if (!ch) return '';
+
+  const move = selectedMove || { type: 'basic', name: 'Basic Action' };
+  if (move.type === 'rest') {
+    return 'I take a defensive stance to catch my breath and recharge my focus.';
+  }
+
+  let category = 'attack';
+  if (move.type === 'ultimate') {
+    category = ch.ultimateType || 'attack';
+  } else if (move.type === 'technique') {
+    category = (ch.moveCharges || []).find((m) => m.name === move.name)?.type || 'attack';
+  }
+
+  if (category === 'heal') {
+    return move.type === 'ultimate'
+      ? `I unleash ${ch.ultimateName} to heal and restore the entire party!`
+      : `I channel ${move.name} to mend my wounded ally.`;
+  }
+  if (category === 'buff') {
+    return move.type === 'ultimate'
+      ? `I invoke ${ch.ultimateName} to bolster the fellowship!`
+      : `I activate ${move.name} to gain the tactical edge.`;
+  }
+
+  const aliveEnemies = (session.enemies || []).filter((e) => e.hp > 0);
+  const locked = aliveEnemies.find((e) => e.id === selectedTargetEnemyId);
+  const targetName = locked
+    ? locked.name
+    : (aliveEnemies.length === 1 ? aliveEnemies[0].name : 'the enemy');
+
+  if (move.type === 'ultimate') return `I unleash ${ch.ultimateName} upon ${targetName}!`;
+  if (move.type === 'technique') return `I strike ${targetName} with ${move.name}.`;
+  return `I attack ${targetName} with ${ch.equippedWeaponName || 'my weapon'}.`;
+}
+
+function syncBattleAutoPrompt() {
+  if (!canPickBattleMove()) return;
+  const current = actionDraft.trim();
+  if (current && current !== lastAutoPrompt) return; // never overwrite custom player prose
+  const nextPrompt = buildBattleAutoPrompt();
+  if (!nextPrompt) return;
+  actionDraft = nextPrompt;
+  lastAutoPrompt = nextPrompt;
+}
+
 function renderCharacterSheet(character, inBattle, canPickMove) {
   const charges = Array.isArray(character.moveCharges)
     ? character.moveCharges
@@ -229,6 +279,7 @@ function renderCharacterSheet(character, inBattle, canPickMove) {
     btn.append(createNode('span', '', m.name), createNode('small', '', `${m.uses} / ${m.maxUses}`));
     btn.addEventListener('click', () => {
       selectedMove = isSel ? { type: 'basic', name: 'Basic Action' } : { type: 'technique', name: m.name };
+      syncBattleAutoPrompt();
       renderAdventure();
     });
     movesList.append(btn);
@@ -457,6 +508,7 @@ function renderPartyAndEnemies(inBattle) {
       row.title = isTargeted ? 'Click to unlock target' : `Lock ${enemy.name} as your battle target`;
       row.addEventListener('click', () => {
         selectedTargetEnemyId = isTargeted ? '' : enemy.id;
+        syncBattleAutoPrompt();
         renderAdventure();
       });
     }
@@ -640,7 +692,12 @@ $('#actionInput').addEventListener('input', (event) => {
   if (!event.target.disabled) $('#submitActionButton').disabled = blocked;
 });
 $('#actionInput').addEventListener('keydown', (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') $('#submitActionButton').click();
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  if (event.target.disabled || $('#submitActionButton').disabled) return;
+  event.preventDefault();
+  const isRest = session?.mode === 'battle' && selectedMove.type === 'rest';
+  if (!actionDraft.trim() && !isRest) return;
+  $('#submitActionButton').click();
 });
 $('#submitActionButton').addEventListener('click', () => {
   if (!session || META_INJECTION_RE.test(actionDraft)) return;
@@ -654,6 +711,7 @@ $('#submitActionButton').addEventListener('click', () => {
     targetEnemyId: session.mode === 'battle' ? (selectedTargetEnemyId || null) : null
   });
   actionDraft = '';
+  lastAutoPrompt = '';
   selectedMove = { type: 'basic', name: 'Basic Action' };
 });
 $('#enterBattleButton').addEventListener('click', () => socket.emit('ready-battle', { playerId: session?.myPlayerId }));
@@ -886,11 +944,13 @@ $('#ultimateBlock').addEventListener('click', () => {
   const maxMana = Number.isFinite(ch.maxMana) ? ch.maxMana : 5;
   if (mana < maxMana) return showToast(`${ch.ultimateName} needs ${maxMana} Mana (${mana}/${maxMana}).`);
   selectedMove = selectedMove.type === 'ultimate' ? { type: 'basic', name: 'Basic Action' } : { type: 'ultimate', name: ch.ultimateName };
+  syncBattleAutoPrompt();
   renderAdventure();
 });
 $('#restActionButton').addEventListener('click', () => {
   if (!canPickBattleMove()) return;
   selectedMove = selectedMove.type === 'rest' ? { type: 'basic', name: 'Basic Action' } : { type: 'rest', name: 'Rest' };
+  syncBattleAutoPrompt();
   renderAdventure();
 });
 $('#clearMoveButton').addEventListener('click', () => {
@@ -949,6 +1009,7 @@ $('#leaveButton').addEventListener('click', () => {
   session = null;
   roomCode = '';
   actionDraft = '';
+  lastAutoPrompt = '';
   localStorage.removeItem('emberfall-last-room');
   const url = new URL(window.location.href);
   url.searchParams.delete('room');
@@ -989,6 +1050,7 @@ socket.on('room-joined', ({ reconnect }) => {
 });
 socket.on('action-accepted', () => {
   actionDraft = '';
+  lastAutoPrompt = '';
   $('#actionInput').value = '';
   $('#actionCounter').textContent = '0 / 500';
 });
