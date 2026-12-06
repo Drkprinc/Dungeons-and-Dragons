@@ -470,18 +470,13 @@ button:disabled { cursor: not-allowed; opacity: .4; filter: grayscale(.5); }
 .d20-button.has-roll:disabled, .d20-button.rolling:disabled, .d20-button.aura-gold:disabled, .d20-button.aura-black:disabled { opacity: 1; filter: none; }
 .d20-aura { position: absolute; inset: -14px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
 .d20-button.ready .d20-aura { opacity: .65; background: radial-gradient(circle, rgba(140, 84, 246, .34) 0%, rgba(235, 166, 126, .22) 45%, transparent 72%); animation: d20Pulse 2s ease-in-out infinite; }
-.d20-svg-wrap { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
-.d20-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .72)); transition: filter .3s ease; }
-.d20-face-num { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-3deg); pointer-events: none; color: #fff0e2; font: 800 20px/1 var(--font-display); letter-spacing: -.02em; text-shadow: 0 1px 0 #702d18, 0 2px 6px rgba(0, 0, 0, .9); transition: color .25s ease, text-shadow .25s ease, transform .25s ease; }
-.d20-button.rolling .d20-svg-wrap { animation: d20Tumble3D .76s cubic-bezier(.22, .85, .32, 1); }
-.d20-button.rolling .d20-face-num { opacity: .88; transform: translate(-50%, -50%) scale(1.08); }
-.d20-button.landed .d20-svg-wrap { animation: d20Land .32s cubic-bezier(.2, 1.35, .4, 1); }
+.d20-canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .72)); transition: filter .3s ease; }
+.d20-button.landed .d20-canvas { animation: d20Land .32s cubic-bezier(.2, 1.35, .4, 1); }
+.d20-unavailable { color: var(--parchment); font: 700 11px var(--font-display); }
 .d20-button.aura-gold .d20-aura { opacity: 1; inset: -22px; background: conic-gradient(from 0deg, rgba(255, 224, 115, .55), transparent 18%, rgba(255, 195, 65, .5) 34%, transparent 52%, rgba(255, 236, 155, .55) 70%, transparent 86%, rgba(255, 224, 115, .55)), radial-gradient(circle, rgba(255, 228, 125, .62) 0%, rgba(245, 174, 42, .35) 45%, transparent 72%); filter: blur(3px); animation: goldHaloSpin 6s linear infinite, goldAuraPulse 1.6s ease-in-out infinite; }
-.d20-button.aura-gold .d20-svg { filter: drop-shadow(0 0 8px rgba(255, 236, 150, .95)) drop-shadow(0 0 22px rgba(245, 175, 40, .85)); }
-.d20-button.aura-gold .d20-face-num { color: #fff8cf; text-shadow: 0 0 10px rgba(255, 215, 90, .95), 0 2px 4px rgba(95, 52, 5, .95); }
+.d20-button.aura-gold .d20-canvas { filter: drop-shadow(0 0 8px rgba(255, 236, 150, .95)) drop-shadow(0 0 22px rgba(245, 175, 40, .85)); }
 .d20-button.aura-black .d20-aura { opacity: 1; inset: -22px; background: radial-gradient(circle, rgba(0, 0, 0, .96) 28%, rgba(18, 10, 26, .88) 54%, rgba(112, 82, 145, .32) 66%, transparent 78%); filter: blur(4px); animation: blackAuraPulse 1.9s ease-in-out infinite; }
-.d20-button.aura-black .d20-svg { filter: drop-shadow(0 0 12px rgba(0, 0, 0, 1)) drop-shadow(0 0 26px rgba(0, 0, 0, .98)) drop-shadow(0 0 10px rgba(135, 102, 170, .42)) brightness(.84) contrast(1.18); }
-.d20-button.aura-black .d20-face-num { color: #d6c8e6; text-shadow: 0 0 8px rgba(0, 0, 0, 1), 0 0 14px rgba(120, 80, 165, .65); }
+.d20-button.aura-black .d20-canvas { filter: drop-shadow(0 0 12px rgba(0, 0, 0, 1)) drop-shadow(0 0 26px rgba(0, 0, 0, .98)) drop-shadow(0 0 10px rgba(135, 102, 170, .42)) brightness(.84) contrast(1.18); }
 .dice-status { margin: 0; color: #b8a082; font-size: 13px; line-height: 1.3; }
 @keyframes d20Float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes d20Pulse { 0%, 100% { transform: scale(.94); opacity: .5; } 50% { transform: scale(1.06); opacity: .88; } }

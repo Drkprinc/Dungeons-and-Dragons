@@ -1,6 +1,9 @@
+import { D20_ROLL_DURATION_MS, initializeD20 } from './dice3d.js';
+
 const socket = io();
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+const d20Die = initializeD20($('#d20Canvas'));
 
 function makeId() {
   if (window.crypto?.randomUUID) return window.crypto.randomUUID();
@@ -20,14 +23,12 @@ let restoringRoom = false;
 let diceAnimUntil = 0;
 let holdRollUntil = 0;
 let lastRollShown = null;
-let diceTicker = null;
 let diceSettleTimer = null;
 let diceHoldTimer = null;
 let shopCooldownUntil = 0;
 let shopCooldownTimer = null;
 let finaleShownForRoom = '';
 let selectedTargetEnemyId = '';
-let lastAutoPrompt = '';
 const BASE_TITLE = document.title;
 localStorage.setItem('emberfall-player-id', playerId);
 
@@ -84,6 +85,7 @@ function showSession(snapshot) {
     lastRollShown = snapshot.myRoll;
     holdRollUntil = 0;
     clearTimeout(diceHoldTimer);
+    if (!prevRoll || snapshot.myRoll.roll !== prevRoll.roll) d20Die.showResult(snapshot.myRoll.roll);
   } else if (prevRoll && Date.now() < diceAnimUntil) {
     lastRollShown = prevRoll;
     holdRollUntil = diceAnimUntil + 1500;
@@ -204,55 +206,6 @@ function canPickBattleMove() {
   );
 }
 
-function buildBattleAutoPrompt() {
-  if (!session || session.mode !== 'battle') return '';
-  const ch = currentPlayer()?.character;
-  if (!ch) return '';
-
-  const move = selectedMove || { type: 'basic', name: 'Basic Action' };
-  if (move.type === 'rest') {
-    return 'I take a defensive stance to catch my breath and recharge my focus.';
-  }
-
-  let category = 'attack';
-  if (move.type === 'ultimate') {
-    category = ch.ultimateType || 'attack';
-  } else if (move.type === 'technique') {
-    category = (ch.moveCharges || []).find((m) => m.name === move.name)?.type || 'attack';
-  }
-
-  if (category === 'heal') {
-    return move.type === 'ultimate'
-      ? `I unleash ${ch.ultimateName} to heal and restore the entire party!`
-      : `I channel ${move.name} to mend my wounded ally.`;
-  }
-  if (category === 'buff') {
-    return move.type === 'ultimate'
-      ? `I invoke ${ch.ultimateName} to bolster the fellowship!`
-      : `I activate ${move.name} to gain the tactical edge.`;
-  }
-
-  const aliveEnemies = (session.enemies || []).filter((e) => e.hp > 0);
-  const locked = aliveEnemies.find((e) => e.id === selectedTargetEnemyId);
-  const targetName = locked
-    ? locked.name
-    : (aliveEnemies.length === 1 ? aliveEnemies[0].name : 'the enemy');
-
-  if (move.type === 'ultimate') return `I unleash ${ch.ultimateName} upon ${targetName}!`;
-  if (move.type === 'technique') return `I strike ${targetName} with ${move.name}.`;
-  return `I attack ${targetName} with ${ch.equippedWeaponName || 'my weapon'}.`;
-}
-
-function syncBattleAutoPrompt() {
-  if (!canPickBattleMove()) return;
-  const current = actionDraft.trim();
-  if (current && current !== lastAutoPrompt) return; // never overwrite custom player prose
-  const nextPrompt = buildBattleAutoPrompt();
-  if (!nextPrompt) return;
-  actionDraft = nextPrompt;
-  lastAutoPrompt = nextPrompt;
-}
-
 function renderCharacterSheet(character, inBattle, canPickMove) {
   const charges = Array.isArray(character.moveCharges)
     ? character.moveCharges
@@ -279,7 +232,6 @@ function renderCharacterSheet(character, inBattle, canPickMove) {
     btn.append(createNode('span', '', m.name), createNode('small', '', `${m.uses} / ${m.maxUses}`));
     btn.addEventListener('click', () => {
       selectedMove = isSel ? { type: 'basic', name: 'Basic Action' } : { type: 'technique', name: m.name };
-      syncBattleAutoPrompt();
       renderAdventure();
     });
     movesList.append(btn);
@@ -508,7 +460,6 @@ function renderPartyAndEnemies(inBattle) {
       row.title = isTargeted ? 'Click to unlock target' : `Lock ${enemy.name} as your battle target`;
       row.addEventListener('click', () => {
         selectedTargetEnemyId = isTargeted ? '' : enemy.id;
-        syncBattleAutoPrompt();
         renderAdventure();
       });
     }
@@ -595,6 +546,7 @@ function renderDice() {
   d20Btn.disabled = !session.canRollD20;
   d20Btn.classList.toggle('ready', Boolean(session.canRollD20) && !isTumbling);
   d20Btn.classList.toggle('has-roll', Boolean(activeRoll) && !isTumbling);
+  d20Btn.setAttribute('aria-label', activeRoll ? `Fate Die result ${activeRoll.roll}` : 'Roll Fate Die (d20)');
 
   if (!isTumbling) {
     const isGold = activeRoll && activeRoll.roll === 20;
@@ -605,7 +557,6 @@ function renderDice() {
     );
     d20Btn.classList.toggle('aura-gold', Boolean(isGold));
     d20Btn.classList.toggle('aura-black', Boolean(!isGold && isBadMove));
-    $('#d20Value').textContent = activeRoll ? String(activeRoll.roll) : '20';
   }
   $('#diceStatus').textContent = isTumbling ? 'Rolling the Fate Die...' : (session.diceHint || '');
 }
@@ -692,12 +643,7 @@ $('#actionInput').addEventListener('input', (event) => {
   if (!event.target.disabled) $('#submitActionButton').disabled = blocked;
 });
 $('#actionInput').addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-  if (event.target.disabled || $('#submitActionButton').disabled) return;
-  event.preventDefault();
-  const isRest = session?.mode === 'battle' && selectedMove.type === 'rest';
-  if (!actionDraft.trim() && !isRest) return;
-  $('#submitActionButton').click();
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') $('#submitActionButton').click();
 });
 $('#submitActionButton').addEventListener('click', () => {
   if (!session || META_INJECTION_RE.test(actionDraft)) return;
@@ -711,7 +657,6 @@ $('#submitActionButton').addEventListener('click', () => {
     targetEnemyId: session.mode === 'battle' ? (selectedTargetEnemyId || null) : null
   });
   actionDraft = '';
-  lastAutoPrompt = '';
   selectedMove = { type: 'basic', name: 'Basic Action' };
 });
 $('#enterBattleButton').addEventListener('click', () => socket.emit('ready-battle', { playerId: session?.myPlayerId }));
@@ -944,13 +889,11 @@ $('#ultimateBlock').addEventListener('click', () => {
   const maxMana = Number.isFinite(ch.maxMana) ? ch.maxMana : 5;
   if (mana < maxMana) return showToast(`${ch.ultimateName} needs ${maxMana} Mana (${mana}/${maxMana}).`);
   selectedMove = selectedMove.type === 'ultimate' ? { type: 'basic', name: 'Basic Action' } : { type: 'ultimate', name: ch.ultimateName };
-  syncBattleAutoPrompt();
   renderAdventure();
 });
 $('#restActionButton').addEventListener('click', () => {
   if (!canPickBattleMove()) return;
   selectedMove = selectedMove.type === 'rest' ? { type: 'basic', name: 'Basic Action' } : { type: 'rest', name: 'Rest' };
-  syncBattleAutoPrompt();
   renderAdventure();
 });
 $('#clearMoveButton').addEventListener('click', () => {
@@ -961,27 +904,21 @@ $('#clearMoveButton').addEventListener('click', () => {
 $('#d20Button').addEventListener('click', () => {
   const btn = $('#d20Button');
   if (btn.disabled) return;
-  clearInterval(diceTicker);
   clearTimeout(diceSettleTimer);
   clearTimeout(diceHoldTimer);
   holdRollUntil = 0;
   lastRollShown = null;
-  diceAnimUntil = Date.now() + 760;
+  d20Die.startRoll();
+  diceAnimUntil = Date.now() + D20_ROLL_DURATION_MS;
   btn.classList.remove('rolling', 'landed', 'aura-gold', 'aura-black', 'has-roll', 'ready');
   void btn.offsetWidth;
   btn.classList.add('rolling');
-  const valEl = $('#d20Value');
-  diceTicker = setInterval(() => {
-    valEl.textContent = String(Math.floor(Math.random() * 20) + 1);
-  }, 60);
   diceSettleTimer = setTimeout(() => {
-    clearInterval(diceTicker);
-    diceTicker = null;
     diceAnimUntil = 0;
     btn.classList.remove('rolling');
     btn.classList.add('landed');
     renderDice();
-  }, 760);
+  }, D20_ROLL_DURATION_MS);
   socket.emit('roll-d20', { playerId: session?.myPlayerId });
 });
 
@@ -990,7 +927,6 @@ $('#copyLinkButton').addEventListener('click', () => copyText(getInviteLink(), '
 $('#copyCodeButton').addEventListener('click', () => copyText(roomCode, 'Room code copied.'));
 $('#leaveButton').addEventListener('click', () => {
   if (session) socket.emit('leave-room', { playerId: session.myPlayerId });
-  clearInterval(diceTicker);
   clearTimeout(diceSettleTimer);
   clearTimeout(diceHoldTimer);
   stopShopCooldownTicker();
@@ -1002,14 +938,12 @@ $('#leaveButton').addEventListener('click', () => {
   $('#shopModal').classList.add('hidden');
   $('#bagModal').classList.add('hidden');
   $('#finaleModal').classList.add('hidden');
-  diceTicker = null;
   diceAnimUntil = 0;
   holdRollUntil = 0;
   lastRollShown = null;
   session = null;
   roomCode = '';
   actionDraft = '';
-  lastAutoPrompt = '';
   localStorage.removeItem('emberfall-last-room');
   const url = new URL(window.location.href);
   url.searchParams.delete('room');
@@ -1050,7 +984,6 @@ socket.on('room-joined', ({ reconnect }) => {
 });
 socket.on('action-accepted', () => {
   actionDraft = '';
-  lastAutoPrompt = '';
   $('#actionInput').value = '';
   $('#actionCounter').textContent = '0 / 500';
 });
